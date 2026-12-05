@@ -13,12 +13,14 @@ GROUP BY guest_id HAVING COUNT(*) > 1;
 -- rooms free for every night from 2026-03-12 to the morning of 2026-03-14, given that a guest checking out frees the room that day
 SELECT rooms.id, rooms.room_number
 FROM rooms
-LEFT JOIN bookings
-    ON bookings.room_id = rooms.id
-   AND (bookings.status = 'confirmed' OR bookings.status = 'Confirmed')
-   AND bookings.checkin < DATE '2026-03-14'
-   AND bookings.checkout > DATE '2026-03-12'
-WHERE bookings.room_id IS NULL;
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM bookings
+    WHERE bookings.room_id = rooms.id
+      AND (bookings.status = 'confirmed' or bookings.status = 'Confirmed')
+      AND bookings.checkout > DATE '2026-03-12'
+      AND bookings.checkin < DATE '2026-03-14'  
+)
 
 -- nights booked per room in March 2026
 SELECT room_id, SUM(checkout - checkin) nights_booked_in_march2026

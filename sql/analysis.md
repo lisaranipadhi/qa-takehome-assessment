@@ -33,7 +33,7 @@ Problem:
 
 - Booking 6 references missing room 9. Booking 7 references missing guest 42.
 - Message 3 references missing guest 99. Payment 7 references missing booking 15.
-- A parent deletion or an out-of-order import may have left these broken links.
+- A parent deletion or an out of order import may have left these broken links.
 
 Fix:
 
@@ -107,14 +107,16 @@ Fix:
 - If all rooms are paid, require a rate greater than zero.
 
 ```sql
--- price_per_night INT → price_per_night int NOT NULL CHECK (price_per_night > 0)
+-- price_per_night INT → price_per_night int NOT NULL
+-- Add → CHECK (price_per_night > 0)
 CREATE TABLE rooms (
     id int PRIMARY KEY,
     room_number text,
     room_type text,
     beds int,
-    price_per_night int NOT NULL CHECK (price_per_night > 0),
-    accessible boolean
+    price_per_night int NOT NULL,
+    accessible boolean,
+    CHECK (price_per_night > 0)
 );
 ```
 
@@ -129,14 +131,17 @@ Fix:
 - If each email identifies one account, lowercase it before saving and enforce uniqueness on the stored value.
 
 ```sql
--- email TEXT → email text UNIQUE CHECK (email = lower(email))
+-- email TEXT → email text UNIQUE 
+-- phone text → phone text UNIQUE 
+-- Addd → CHECK (email = lower(email))
 CREATE TABLE guests (
     id int PRIMARY KEY,
     firstname text,
     lastname text,
-    email text UNIQUE CHECK (email = lower(email)),
-    phone text,
-    created_at date
+    email text UNIQUE,
+    phone text UNIQUE,
+    created_at date,
+    CHECK (email = lower(email))
 );
 ```
 
@@ -151,15 +156,16 @@ Fix:
 - Check the basic email shape with `LIKE`. If a phone number is required, disallow missing values.
 
 ```sql
--- email TEXT → email text CHECK (email LIKE '%@%.%')
+-- add → CHECK (email LIKE '%@%.%')
 -- phone TEXT → phone text NOT NULL
 CREATE TABLE guests (
     id int PRIMARY KEY,
     firstname text,
     lastname text,
-    email text CHECK (email LIKE '%@%.%'),
+    email text,
     phone text NOT NULL,
-    created_at date
+    created_at date,
+    CHECK (email LIKE '%@%.%')
 );
 ```
 
@@ -174,7 +180,7 @@ Fix:
 - Reject uppercase letters in stored statuses.
 
 ```sql
--- status TEXT → status text CHECK (status = lower(status))
+-- Add → CHECK (status = lower(status))
 CREATE TABLE bookings (
     id int PRIMARY KEY,
     room_id int,
@@ -183,8 +189,9 @@ CREATE TABLE bookings (
     checkout date,
     totalprice int,
     depositpaid boolean,
-    status text CHECK (status = lower(status)),
-    created_at timestamp
+    status text,
+    created_at timestamp,
+    CHECK (status = lower(status))
 );
 ```
 
@@ -199,7 +206,7 @@ Fix:
 - Reject created_at after checkout.
 
 ```sql
--- Add → CHECK (created_at <= checkout)
+-- Add → CHECK (checkin > created_at)
 CREATE TABLE bookings (
     id int PRIMARY KEY,
     room_id int,
@@ -210,7 +217,7 @@ CREATE TABLE bookings (
     depositpaid boolean,
     status text,
     created_at timestamp,
-    CHECK (created_at <= checkout)
+    CHECK (checkin > created_at)
 );
 ```
 
@@ -479,9 +486,9 @@ Content-Type: application/json; charset=utf-8
 Problem:
 
 - **High severity.** Confirmed bookings 1 and 2 both cover March 12 and 13, 2026, in room 101. Staff may have to move a guest or cancel a reservation.
-- Load [create_data.sql](create_data.sql) and compare booking 1 (March 10–14) with booking 2 (March 12–15). Both use room ID 1.
 - Both requests may have passed the availability check before either committed.
 
 Fix:
 
-- Resolve the conflicting bookings, apply the [overlap constraint](#double-booked-room), and return a conflict response when it rejects a booking.
+- Check existing booking dates for the rooms before adding new bookings.
+- Refer Q3 of queries.sql for logic that could be used to find rooms empty from date A to B.
