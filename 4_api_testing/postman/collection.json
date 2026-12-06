@@ -1,0 +1,646 @@
+{
+  "info": {
+    "name": "Booking quality assessment",
+    "description": "Select the environment with BOOKER_USER and BOOKER_PASSWORD, then run the collection in order with Collection Runner. The runner carries the token and booking ID between requests and checks the guest surname before changing or deleting a booking. Each request explains its expected result. The automated assertions are in automation/api.robot. The website availability requests can also run on their own.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://restful-booker.herokuapp.com"
+    },
+    {
+      "key": "siteUrl",
+      "value": "https://automationintesting.online"
+    },
+    {
+      "key": "webCheckin",
+      "value": "2026-12-04"
+    },
+    {
+      "key": "webCheckout",
+      "value": "2026-12-05"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (['PUT', 'PATCH', 'DELETE'].includes(pm.request.method)) {",
+          "  const id = pm.variables.get('bookingId');",
+          "  const guest = pm.variables.get('fixtureName');",
+          "  if (!id || !guest) {",
+          "    pm.execution.skipRequest();",
+          "  } else {",
+          "    const url = pm.variables.replaceIn('{{baseUrl}}/booking/{{bookingId}}');",
+          "    pm.sendRequest(url, (error, response) => {",
+          "      if (error || response.code !== 200 || response.json().lastname !== guest) {",
+          "        pm.execution.skipRequest();",
+          "      }",
+          "    });",
+          "  }",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Booking lifecycle",
+      "item": [
+        {
+          "name": "Get a booking token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{BOOKER_USER}}\",\n  \"password\": \"{{BOOKER_PASSWORD}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Expect 200 and a token. The runner saves it for the protected booking requests."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const token = pm.response.json().token;",
+                  "if (!token) {",
+                  "  pm.execution.setNextRequest(null);",
+                  "  throw new Error('Login failed. Check BOOKER_USER and BOOKER_PASSWORD.');",
+                  "}",
+                  "pm.variables.set('token', token);",
+                  "pm.variables.set('fixtureName', pm.variables.replaceIn('Guest-{{$guid}}'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create a booking",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/booking",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"TestGuest\",\n  \"lastname\": \"{{fixtureName}}\",\n  \"totalprice\": 240,\n  \"depositpaid\": false,\n  \"bookingdates\": {\n    \"checkin\": \"2027-04-10\",\n    \"checkout\": \"2027-04-12\"\n  },\n  \"additionalneeds\": \"Quiet room\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Expect 200 with a new booking ID and the booking details you sent."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('bookingId', '');",
+                  "const result = pm.response.json();",
+                  "if (result.booking.lastname === pm.variables.get('fixtureName')) {",
+                  "  pm.variables.set('bookingId', result.bookingid);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read the new booking",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{bookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{bookingId}}"
+              ]
+            },
+            "description": "Expect 200 with the same guest, a price of 240, an unpaid deposit and the request for a quiet room."
+          }
+        },
+        {
+          "name": "Replace the booking",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "token={{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{bookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{bookingId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"TestGuest\",\n  \"lastname\": \"{{fixtureName}}\",\n  \"totalprice\": 315,\n  \"depositpaid\": false,\n  \"bookingdates\": {\n    \"checkin\": \"2027-04-10\",\n    \"checkout\": \"2027-04-12\"\n  },\n  \"additionalneeds\": \"Late arrival\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Send the full booking. Expect 200 with a price of 315 and a request for late arrival."
+          }
+        },
+        {
+          "name": "Mark the deposit as paid",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "token={{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{bookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{bookingId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"depositpaid\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Send only depositpaid. Expect 200 with the deposit paid and the other details unchanged."
+          }
+        },
+        {
+          "name": "Read the updated booking",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{bookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{bookingId}}"
+              ]
+            },
+            "description": "Expect 200 with the saved price of 315, a paid deposit and the request for late arrival."
+          }
+        },
+        {
+          "name": "Delete the booking",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "token={{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{bookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{bookingId}}"
+              ]
+            },
+            "description": "Expect 201 with the text Created."
+          }
+        },
+        {
+          "name": "Read the deleted booking",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{bookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{bookingId}}"
+              ]
+            },
+            "description": "Expect 404 with the text Not Found."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authentication and permissions",
+      "item": [
+        {
+          "name": "Check API health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/ping",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ping"
+              ]
+            },
+            "description": "Expect 201 with the text Created."
+          }
+        },
+        {
+          "name": "Log in with incorrect credentials",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"FictionalMissingAccount\",\n  \"password\": \"{{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Expect 200 with the reason Bad credentials and no token."
+          }
+        },
+        {
+          "name": "Try to log in with only a cookie",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "token={{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Expect 200 with the reason Bad credentials. The token cookie alone cannot issue another token."
+          }
+        },
+        {
+          "name": "Create a booking for permission checks",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/booking",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"TestGuest\",\n  \"lastname\": \"{{fixtureName}}\",\n  \"totalprice\": 240,\n  \"depositpaid\": false,\n  \"bookingdates\": {\n    \"checkin\": \"2027-04-10\",\n    \"checkout\": \"2027-04-12\"\n  },\n  \"additionalneeds\": \"Quiet room\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Expect 200 with a new booking ID and a price of 240."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('bookingId', '');",
+                  "const result = pm.response.json();",
+                  "if (result.booking.lastname === pm.variables.get('fixtureName')) {",
+                  "  pm.variables.set('bookingId', result.bookingid);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Change the price without credentials",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{bookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{bookingId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"totalprice\": 195\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Expect 403 with the text Forbidden."
+          }
+        },
+        {
+          "name": "Change the price with an invalid cookie",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "token=invalid-fixture"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{bookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{bookingId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"totalprice\": 195\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Expect 403 with the text Forbidden."
+          }
+        },
+        {
+          "name": "Read the price after the rejected changes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{bookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{bookingId}}"
+              ]
+            },
+            "description": "Expect 200 with the original price of 240."
+          }
+        },
+        {
+          "name": "Change the price with Basic authentication",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{bookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{bookingId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"totalprice\": 195\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{BOOKER_USER}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{BOOKER_PASSWORD}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Expect 200 with the new price of 195."
+          }
+        },
+        {
+          "name": "Delete the permission test booking",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "token={{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{bookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{bookingId}}"
+              ]
+            },
+            "description": "Expect 201 with the text Created."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Website availability",
+      "item": [
+        {
+          "name": "Search with check-in and checkout",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{siteUrl}}/ui-api/room?checkin={{webCheckin}}&checkout={{webCheckout}}",
+              "host": [
+                "{{siteUrl}}"
+              ],
+              "path": [
+                "ui-api",
+                "room"
+              ],
+              "query": [
+                {
+                  "key": "checkin",
+                  "value": "{{webCheckin}}"
+                },
+                {
+                  "key": "checkout",
+                  "value": "{{webCheckout}}"
+                }
+              ]
+            },
+            "description": "Expect 200 with a rooms array. Compare its room IDs with the guest search."
+          }
+        },
+        {
+          "name": "Search with only check-in",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{siteUrl}}/ui-api/room?checkin={{webCheckin}}",
+              "host": [
+                "{{siteUrl}}"
+              ],
+              "path": [
+                "ui-api",
+                "room"
+              ],
+              "query": [
+                {
+                  "key": "checkin",
+                  "value": "{{webCheckin}}"
+                }
+              ]
+            },
+            "description": "Expect 200 with a rooms array when checkout is omitted."
+          }
+        }
+      ]
+    }
+  ]
+}
