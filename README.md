@@ -2,7 +2,7 @@
 
 This assessment covers how guests find a room, review a quote and contact the owner, and how the owner manages rooms, bookings and messages. It also checks the standalone booking API and uses a sample database to investigate room availability, overlapping stays and payment totals.
 
-### [Watch the video walkthrough](REPLACE_WITH_VIDEO_URL)
+### [Watch the video walkthrough](https://drive.google.com/file/d/11TZUHFjrh7ciZSed7t-SSm6CwcfsBwQB/view?usp=sharing)
 
 ## Submission index
 
